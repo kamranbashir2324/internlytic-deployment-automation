@@ -25,7 +25,8 @@ jobs:
           python-version: "3.12"
 
       - name: Install dependencies
-        run: pip install -r app/requirements.txt
+        run: |
+          pip install -r app/requirements.txt
 
       - name: Validate Python application
         run: |
@@ -60,6 +61,24 @@ jobs:
       id-token: write
 
     steps:
+      - name: Debug GitHub OIDC claims
+        shell: bash
+        run: |
+          TOKEN=$(curl -sS \
+            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" \
+            | jq -r '.value')
+
+          export TOKEN
+
+          node -e '
+            const p = process.env.TOKEN.split(".")[1];
+            const c = JSON.parse(Buffer.from(p, "base64url").toString());
+            console.log("Issuer:", c.iss);
+            console.log("Audience:", c.aud);
+            console.log("Subject:", c.sub);
+          '
+
       - name: Configure AWS credentials using OIDC
         uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -67,12 +86,14 @@ jobs:
           aws-region: ap-southeast-2
 
       - name: Deploy application through AWS SSM
+        shell: bash
         run: |
           COMMAND_ID=$(aws ssm send-command \
             --instance-ids i-046fdb8b4e475f58d \
             --document-name AWS-RunShellScript \
             --parameters 'commands=[
               "cd /home/ubuntu/internlytic-deployment",
+              "sed -i '\''/^IMAGE_TAG=/d'\'' .env",
               "echo IMAGE_TAG=${{ github.sha }} >> .env",
               "sudo docker compose pull",
               "sudo docker compose up -d --no-build",
