@@ -1,10 +1,18 @@
+
 name: Internlytic CI/CD Pipeline
 
 on:
   push:
     branches:
       - main
+
   workflow_dispatch:
+    inputs:
+      rollback_test:
+        description: "Test automatic rollback using an invalid image tag"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -68,6 +76,14 @@ jobs:
       - name: Deploy with automatic rollback
         shell: bash
         run: |
+          if [ "${{ inputs.rollback_test }}" = "true" ]; then
+            DEPLOY_TAG="invalid-rollback-test-tag"
+            echo "ROLLBACK TEST MODE ENABLED"
+          else
+            DEPLOY_TAG="${{ github.sha }}"
+            echo "NORMAL DEPLOYMENT MODE"
+          fi
+
           COMMAND_ID=$(aws ssm send-command \
             --instance-ids i-046fdb8b4e475f58d \
             --document-name AWS-RunShellScript \
@@ -79,7 +95,7 @@ jobs:
               "if [ -z \"$PREVIOUS_TAG\" ]; then echo Previous image tag missing; exit 1; fi",
               "echo \"$PREVIOUS_TAG\" > deployment-state/previous_image_tag",
               "sed -i '\''/^IMAGE_TAG=/d'\'' .env",
-              "echo IMAGE_TAG=${{ github.sha }} >> .env",
+              "echo IMAGE_TAG='"$DEPLOY_TAG"' >> .env",
               "if sudo docker compose pull && sudo docker compose up -d --no-build && sleep 10 && curl -fsS http://127.0.0.1:5000/health; then",
               "  grep '\''^IMAGE_TAG='\'' .env | cut -d= -f2- > deployment-state/current_image_tag",
               "  echo DEPLOYMENT_SUCCESS",
