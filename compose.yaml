@@ -1,8 +1,6 @@
 services:
   web:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: ghcr.io/kamranbashir2324/internlytic-deployment-automation:latest
     container_name: internlytic-app
     restart: unless-stopped
     env_file:
