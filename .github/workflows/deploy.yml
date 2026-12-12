@@ -61,24 +61,6 @@ jobs:
       id-token: write
 
     steps:
-      - name: Debug GitHub OIDC claims
-        shell: bash
-        run: |
-          TOKEN=$(curl -sS \
-            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" \
-            | jq -r '.value')
-
-          export TOKEN
-
-          node -e '
-            const p = process.env.TOKEN.split(".")[1];
-            const c = JSON.parse(Buffer.from(p, "base64url").toString());
-            console.log("Issuer:", c.iss);
-            console.log("Audience:", c.aud);
-            console.log("Subject:", c.sub);
-          '
-
       - name: Configure AWS credentials using OIDC
         uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -92,14 +74,19 @@ jobs:
             --instance-ids i-046fdb8b4e475f58d \
             --document-name AWS-RunShellScript \
             --parameters 'commands=[
+              "set -e",
               "cd /home/ubuntu/internlytic-deployment",
+              "mkdir -p deployment-state",
+              "CURRENT_TAG=$(grep \"^IMAGE_TAG=\" .env | tail -n1 | cut -d= -f2-)",
+              "if [ -n \"$CURRENT_TAG\" ]; then echo \"$CURRENT_TAG\" > deployment-state/previous_image_tag; fi",
               "sed -i '\''/^IMAGE_TAG=/d'\'' .env",
               "echo IMAGE_TAG=${{ github.sha }} >> .env",
               "sudo docker compose pull",
               "sudo docker compose up -d --no-build",
               "sleep 10",
               "curl -fsS http://127.0.0.1:5000/health",
-              "sudo docker compose ps"
+              "sudo docker compose ps",
+              "echo DEPLOYMENT_SUCCESS"
             ]' \
             --query 'Command.CommandId' \
             --output text)
