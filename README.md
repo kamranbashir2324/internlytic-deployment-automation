@@ -165,5 +165,5 @@ Successfully implemented and tested an automated Docker-based CI/CD deployment s
 **Kamran Bashir**
 
 - GitHub: https://github.com/kamranbashir2324
-- GitLab: https://gitlab.com/kamran
+- GitLab: https://gitlab.com/kamranBashir24
 
