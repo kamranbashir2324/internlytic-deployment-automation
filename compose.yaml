@@ -1,6 +1,6 @@
 services:
   web:
-    image: ghcr.io/kamranbashir2324/internlytic-deployment-automation:latest
+    image: ghcr.io/kamranbashir2324/internlytic-deployment-automation:${IMAGE_TAG:-latest}
     container_name: internlytic-app
     restart: unless-stopped
     env_file:
